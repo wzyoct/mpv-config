@@ -79,11 +79,16 @@ portable_config/
 ├── mpv.conf
 ├── input.conf
 ├── profiles.conf
+├── 一键启用倍速同步.bat
+├── syncplay/             # 仅 Syncplay 启动时加载的倍速扩展
 ├── tools/
+│   ├── set-syncplay-speed.ps1
+│   ├── test-syncplay-speed.py
 │   └── push-and-backup.ps1  # 推送 GitHub 并保存版本备份
 ├── script-opts/uosc.conf
 ├── scripts/
 │   ├── uosc/             # uosc 5.13.0 的 Lua 文件
+│   ├── shortcuts.lua     # F1 中文速查表
 │   ├── stats.lua         # mpv-stats
 │   └── cache-display.lua # 本仓库自有脚本
 └── fonts/
@@ -129,6 +134,36 @@ cache-pause=no
 ```
 
 前向与后向缓存容量使用 mpv 默认值，不显式设置上限。当前安装版本的默认值分别为 150 MiB 和 50 MiB，具体值可能随 mpv 版本变化。普通整理或审查时不要擅自调整缓存策略。
+
+## Syncplay 房间倍速同步
+
+在每台 Windows 电脑首次启用一次。以后只要播放器路径不变，退出 Syncplay 和 mpv 后，照常整包替换 `portable_config`，再启动 Syncplay 即可。不要把个人的 `syncplay.ini`、服务器密码或续播记录分发给别人。
+
+1. 用默认路径安装 Syncplay（已验证 1.7.6），在 Syncplay 中选择与 `portable_config` 同级的 `mpv.exe`，保存并退出客户端。
+2. 双击配置目录下的 **一键启用倍速同步.bat**。它会备份本机 `%APPDATA%\syncplay.ini`，为这个播放器添加启动参数，打开播放器聊天输出并关闭失步自动降速。原有自动快进和回退设置不变。
+3. 重新打开 Syncplay，加入启用了聊天的同一房间。按 `F1`，看到「查询房间倍速」就表示扩展已加载。让一人按 `]`，确认其他人的 uosc 也变成 1.25×，再从另一台电脑调回 1×。
+
+若工具提示已有自定义播放器参数，它会停止并保留原值。可在 Syncplay 的播放器参数中手动加入 `--script=~~/syncplay/syncplayintf.lua`，确保只有一个 `--script=` 参数，并手动调整上述两项聊天和降速设置。若移动 mpv，先更新 Syncplay 中的播放器路径，再检查启动参数。
+
+### 如何使用
+
+- 房间内任何人都能用 `[`、`]` 或 uosc 倍速控件调速。范围是 0.10–2.00×，连续操作结束约 120 毫秒后发送最终值。独立启动 mpv 仍保留原来的 2.5× 和 3× 档位。
+- 新启动的播放器会查询房间现有倍速。Windows LuaJIT 版 mpv 会在检测到 Syncplay 重新建立 TCP 连接后再次查询。手动换房、网络恢复后仍不一致或不支持自动检测时，按 `F2` 重新查询。有在线成员才能返回房间状态，空房间没有历史值。
+- 进度、暂停和跳转继续由 Syncplay 管理。倍速扩展不会自行跳转或把亮度、伽马等本地设置发给其他人。多人调速以服务端转发的顺序为准。
+
+### 通信和限制
+
+原版 Windows 服务端和 Linux Docker 无需额外端口或服务，服务器必须允许聊天。扩展借用 Syncplay 房间聊天传递 `!mpvs` 消息。Syncplay 聊天记录及未装扩展的客户端能看到这些消息，扩展只在 mpv 画面中过滤它们。适合可信的私人房间，聊天权限足以发起调速，即使在有房主的房间也一样。
+
+速度以百分之一倍为单位，例如 `!mpvs 150` 表示 1.5×。查询与应答带一次性编号。只处理限定格式的数字，不执行来自聊天的命令。服务器禁用聊天、客户端关闭聊天输出或普通 mpv 单独启动时，都无法接收房间倍速。核对网络和设置后用 `F2` 重试。
+
+卸载前退出 Syncplay，在配置目录运行以下命令移除启动参数。此命令保留聊天和降速偏好，如需完全恢复可使用工具生成的本地 `.bak`。回退到不含 `syncplay/` 的旧配置包前也要先移除启动参数。
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\set-syncplay-speed.ps1 -Remove
+```
+
+开发验证可在安装后运行 `python tools/test-syncplay-speed.py`。需要 Python 3.10+、mpv 同目录的 ffmpeg.exe 和默认目录中的 Syncplay 服务端。测试只连接临时回环服务端，使用合成片源和四个无窗口客户端，覆盖双向调速、上限、后加入、房间隔离、暂停及跳转。实际跨电脑仍需在同一房间检查显示设备、网络延迟和声音同步。
 
 ## 常用快捷键
 

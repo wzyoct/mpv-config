@@ -41,6 +41,9 @@ mp.add_key_binding(nil, 'toggle', function()
         end
     end
     file:close()
+    if mp.get_property_native('user-data/syncplay-speed/active') then
+        table.insert(items, 2, {title = '查询房间倍速（最高 2×）', hint = 'F2', value = 'ignore'})
+    end
     mp.commandv('script-message-to', 'uosc', 'open-menu', utils.format_json({
         type = menu_type, title = '快捷键速查', footnote = 'F1 / Esc 关闭',
         keep_open = true, items = items,
