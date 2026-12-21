@@ -36,6 +36,21 @@ for _,v in ipairs({
     end
 end
 check('BS', 'speed', 1)
+table.insert(queue, function()
+    mp.set_property_number('sub-pos', 122.5)
+    table.remove(queue, 1)()
+end)
+check('Shift+DOWN', 'sub-pos', 123.5)
+check('Shift+BS', 'sub-pos', 100)
+table.insert(queue, function()
+    mp.set_property_number('sub-pos', 122)
+    table.remove(queue, 1)()
+end)
+check('Shift+DOWN', 'sub-pos', 123)
+check('Shift+UP', 'sub-pos', 122)
+check('Shift+BS', 'sub-pos', 100)
+check('Shift+DOWN', 'sub-pos', 101)
+check('Shift+UP', 'sub-pos', 100)
 check('Shift+UP', 'sub-pos', 99)
 check('Shift+UP', 'sub-pos', 98)
 check('Shift+DOWN', 'sub-pos', 99)
@@ -143,7 +158,7 @@ mp.commandv = function(...)
         for _, item in ipairs(utils.parse_json(data).items) do
             assert(item.value == 'ignore')
             if item.separator then groups = groups + 1 end
-            if item.hint == 'Shift+Backspace' then position = true end
+            if item.hint == 'Shift+Backspace' then position = item.title == '字幕位置恢复默认' end
         end
         assert(groups == 6 and position)
         mp.msg.info('PASS F1')
@@ -159,4 +174,9 @@ end
     for message in ("PASS F1", "字幕时间：提前 1.1 秒", "字幕时间：延后 0.1 秒", "字幕时间：0 秒"):
         if message not in log:
             raise RuntimeError(log)
-    print("PASS keys, menu, F1 and subtitle delay OSD")
+    positions = [line.split("字幕位置：", 1)[1].strip() for line in log.splitlines()
+                 if "字幕位置：" in line]
+    if positions != ["下移 23.5", "默认", "下移 23", "下移 22", "默认", "下移 1",
+                     "默认", "上移 1", "上移 2", "上移 1", "默认"]:
+        raise RuntimeError(positions)
+    print("PASS keys, menu, F1 and subtitle delay/position OSD")

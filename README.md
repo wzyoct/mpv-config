@@ -204,7 +204,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\set-syncplay-spe
 | `Alt+[` / `Alt+]` | 字幕缩小/放大 |
 | `Alt+Backspace` | 恢复字幕大小 1.5× |
 | `Shift+↑` / `Shift+↓` | 主字幕上移 / 下移 1 个位置单位 |
-| `Shift+Backspace` | 字幕位置恢复 100%，不更改大小或延迟 |
+| `Shift+Backspace` | 字幕位置恢复默认，不更改大小或延迟 |
 | `Ctrl+←` / `Ctrl+→` | 主字幕提前 / 延后 0.1 秒 |
 | `Alt+←` / `Alt+→` | 主字幕提前 / 延后 1 秒 |
 | `Ctrl+Backspace` | 重置主字幕时间偏移为 0 秒 |
@@ -214,6 +214,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\set-syncplay-spe
 | `I` | 打开/关闭统计页 |
 
 倍速档位为 1、1.25、1.5、1.75、2、2.5、3×，Syncplay 截止 2×。滚轮在倍速控件上每格调整 0.1×，右键恢复 1×。1.6× 时按 `[` 到 1.5×，按 `]` 到 1.75×。低于 1× 时减速键不再降低，加速键回到 1×。高于最高档时同理。
+
+字幕位置提示以默认位置（`sub-pos=100`）为基准。位置为 123 时显示「字幕位置：下移 23」，向上调一步显示「字幕位置：下移 22」。回到基准时显示「字幕位置：默认」。
 
 亮度和伽马使用主键区减号、等号（无需 Shift）和数字 0。亮度和伽马仅影响本机，调节时同时显示两项数值。切换文件归零，续播记录排除这两项。伽马默认值为 0，HDR 转 SDR 不额外提亮。
 

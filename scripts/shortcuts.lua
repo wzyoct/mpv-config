@@ -60,3 +60,13 @@ mp.register_script_message('show-sub-delay', function()
     local seconds = ('%.3f'):format(ms / 1000):gsub('0+$', ''):gsub('%.$', '')
     mp.osd_message('字幕时间：' .. direction .. seconds .. ' 秒')
 end)
+
+mp.register_script_message('show-sub-pos', function()
+    local offset = mp.get_property_number('sub-pos') - 100
+    local label = '默认'
+    if offset ~= 0 then
+        local direction = offset < 0 and '上移 ' or '下移 '
+        label = direction .. ('%.6g'):format(math.abs(offset))
+    end
+    mp.osd_message('字幕位置：' .. label)
+end)
