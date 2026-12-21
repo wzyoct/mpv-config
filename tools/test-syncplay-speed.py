@@ -77,6 +77,7 @@ def run(folder):
         lua.write_text(PROBE.replace("PROBE_PATH", (folder / name).as_posix()), encoding="utf8")
         start("SyncplayConsole.exe", "--no-gui", "--no-store", "--language", "en",
               "-a", "127.0.0.1:" + port, "-p", password, "-r", room, "-n", name,
+              "--player-path", str(MPV).lower() if name == "A" else str(MPV),
               media, "--", "--vo=null", "--ao=null", "--save-position-on-quit=no",
               "--no-resume-playback", "--scripts-append=" + str(lua),
               "--log-file=" + str(folder / (name + ".log")))

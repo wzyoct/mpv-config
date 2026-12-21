@@ -17,19 +17,32 @@ function Get-SyncplaySetting([string]$Name) {
 
 $player = (Get-SyncplaySetting 'playerpath').Value.Trim()
 $setting = Get-SyncplaySetting 'perplayerarguments'
-$escaped = $player.Replace('\','\\').Replace("'", "\'")
-$entry = "{'$escaped': ['$argument']}"
+# Syncplay matches the path as a case-sensitive Python dictionary key.
+# The GUI normalizes case, while --player-path preserves the launcher's spelling.
+$expected = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\mpv.exe'))
+if (-not $player) { throw '请先在 Syncplay 选择 mpv.exe 并保存。' }
+$lower = $player.ToLowerInvariant()
+$paths = @()
+foreach ($path in @($lower, ($lower.Substring(0,1).ToUpperInvariant() + $lower.Substring(1)), $expected, $player)) {
+    if ($path -eq $player -and $paths -cnotcontains $path) { $paths += $path }
+}
+$entries = foreach ($path in $paths) {
+    $escaped = $path.Replace('\','\\').Replace("'", "\'")
+    "'$escaped': ['$argument']"
+}
+$entry = '{' + ($entries -join ', ') + '}'
+$legacy = '{' + @($entries)[0] + '}'
+$owned = $setting.Value -ceq $entry -or $setting.Value -eq $legacy
 if ($Remove) {
     if ($setting.Value -eq '{}') { return }
-    if ($setting.Value -cne $entry) { throw "已有其他参数，请在 Syncplay 播放器参数中只移除 $argument" }
+    if (-not $owned) { throw "已有其他参数，请在 Syncplay 播放器参数中只移除 $argument" }
     $replacement = '{}'
 } else {
-    $expected = (Resolve-Path (Join-Path $PSScriptRoot '..\..\mpv.exe')).Path
-    if ($player -ne $expected) { throw "请先在 Syncplay 中选择 $expected" }
+    if ($player -ne $expected -or -not (Test-Path -LiteralPath $expected -PathType Leaf)) { throw "请先在 Syncplay 中选择 $expected" }
     if (-not (Test-Path (Join-Path $PSScriptRoot '..\syncplay\syncplayintf.lua'))) { throw '缺少倍速扩展。' }
     if (-not (Test-Path "${env:ProgramFiles(x86)}\Syncplay\resources\syncplayintf.lua") -and
         -not (Test-Path "$env:ProgramFiles\Syncplay\resources\syncplayintf.lua")) { throw '请先安装 Syncplay 到默认目录。' }
-    if ($setting.Value -cne $entry -and $setting.Value -ne '{}') { throw "已有自定义参数，请手动为 mpv 追加 $argument 并确保只有一个 --script 参数。" }
+    if (-not $owned -and $setting.Value -ne '{}') { throw "已有自定义参数，请手动为 mpv 追加 $argument 并确保只有一个 --script 参数。" }
     $chat = Get-SyncplaySetting 'chatoutputenabled'
     $slow = Get-SyncplaySetting 'slowondesync'
     if ($chat.Value -ne 'True' -or $slow.Value -ne 'False') {
