@@ -2,6 +2,12 @@
 
 ## 2026-12-21
 
+### 备份 ZIP 可直接解压到 mpv 根目录
+
+- 新备份统一使用 portable_config/ 作为唯一顶层目录，推送前检查所有条目及 portable_config/mpv.conf。保留文件名中的时间戳和提交号，GitHub 推送流程不变。
+- 临时仓库验证推送、备份和解压通过，mpv.conf 和 input.conf 路径正确。模拟错误顶层目录时脚本在推送前中止，远端提交未变。
+- 历史包保持原样。覆盖解压不会清理旧文件，本机 machine.conf 仍不入包。
+
 ### 隔离高低配档位，统一播放操作并优化 4K 放大
 
 - 通过本机 machine.conf 单选 powerful 或 lite，保留显式启动参数优先级。新装或无效值回退 lite，修复原默认高配后追加 lite 时仍使用 rgba16f 的问题。本机选择不参与 Git 和 ZIP 备份。

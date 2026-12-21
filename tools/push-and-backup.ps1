@@ -55,11 +55,27 @@ try {
     $tempRoot = Join-Path ([IO.Path]::GetTempPath()) ('mpv-config-backup-' + [Guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $tempRoot | Out-Null
     $archivePath = Join-Path $tempRoot $archiveName
-    $prefix = "mpv-config-$shortCommit/"
+    $prefix = 'portable_config/'
 
     Invoke-GitText -Arguments @('archive', '--format=zip', "--prefix=$prefix", "--output=$archivePath", $commit) | Out-Null
     if (-not (Test-Path -LiteralPath $archivePath -PathType Leaf)) {
         throw "Git 未生成备份文件：$archivePath"
+    }
+
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $zip = [IO.Compression.ZipFile]::OpenRead($archivePath)
+    try {
+        if ($null -eq $zip.GetEntry('portable_config/mpv.conf')) {
+            throw '备份缺少 portable_config/mpv.conf'
+        }
+        foreach ($entry in $zip.Entries) {
+            if (-not $entry.FullName.StartsWith($prefix, [StringComparison]::Ordinal)) {
+                throw "备份包含目录外的条目：$($entry.FullName)"
+            }
+        }
+    }
+    finally {
+        $zip.Dispose()
     }
 
     Invoke-GitText -Arguments @('push', $Remote, "HEAD:refs/heads/$branch") | Out-Null
