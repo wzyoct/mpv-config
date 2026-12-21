@@ -41,16 +41,28 @@ mpv/
 
 `mpv.conf` 会从 `portable_config/` 的上一级查找 `yt-dlp.exe`。如果移动 `portable_config/`，请保持这个相对位置。
 
+## 每台电脑单独选画质
+
+新安装默认使用轻量档。需要高配时，将根目录的 `machine.conf.example` 复制为 `machine.conf`。文件只写一行 `profile=powerful` 或 `profile=lite`，保存后重启播放器。原来直接改过 `profiles.conf` 的机器，更新前先将旧选择记入本机文件。选择文件不进 Git 和备份 ZIP，迁移时单独保留。
+
+| 选择 | 工作方式 |
+| --- | --- |
+| `powerful` | 浮点帧缓冲、EWA LanczosSharp 放大与色度重建、双通道抗振铃。 |
+| `lite` | 自动帧缓冲、双线性缩放和内置 fast，不加载高配增强。 |
+
+`scripts/machine.lua` 启动时只应用一档。未找到本机文件时使用 lite，内容无效时另记警告。显式启动参数 `--profile=lite` 或 `--profile=powerful` 优先于本机文件。不要同时指定两档。普通启动依赖脚本自动加载。排查时在控制台执行 `show-text "${user-data/machine/profile} / ${scale} / ${fbo-format}"`。画面异常可先单次启动 lite 对照。
+
 ## 已有配置的恢复
 
 如果目标电脑已经有配置，先备份以下本机运行数据，再同步仓库文件：
 
+- `machine.conf`（如有）
 - `cache/`
 - `watch_later/`
 - `screenshots/`
 - `subtitles/`
 
-这些目录属于本机运行数据，不参与 GitHub 同步。配置文件、脚本、字体、许可证和文档则以 GitHub 源码仓库为准。
+这些本机文件和目录，不参与 GitHub 同步。配置文件、脚本、字体、许可证和文档则以 GitHub 源码仓库为准。
 
 推荐使用 Codex 执行恢复时使用以下要求：
 
@@ -66,7 +78,7 @@ mpv/
 - 完整同步 GitHub 中已跟踪的配置、脚本、字体、许可证和文档。
 - 清理仓库管理范围内已经从 GitHub 删除的旧文件。
 - 不要删除 mpv.exe、ffmpeg.exe、yt-dlp.exe 或其他播放器程序。
-- 保留 cache/、watch_later/、screenshots/、subtitles/ 等本地运行时目录及其中内容。
+- 保留本机 machine.conf 以及 cache/、watch_later/、screenshots/、subtitles/ 等本地运行时目录及其中内容。
 - 不要修改或推送 GitHub，除非我另外明确要求。
 
 完成后报告：远程提交号、实际同步的文件范围、保留的本地运行时内容、MPV 版本、UOSC 是否加载，以及最小启动验证结果。若发现错误，保留错误信息并停止，不要用默认值掩盖问题。
@@ -79,10 +91,13 @@ portable_config/
 ├── mpv.conf
 ├── input.conf
 ├── profiles.conf
+├── machine.conf.example   # 复制为本机 machine.conf 后生效
 ├── 一键启用倍速同步.bat
 ├── syncplay/             # 仅 Syncplay 启动时加载的倍速扩展
 ├── tools/
 │   ├── set-syncplay-speed.ps1
+│   ├── test-playback.py
+│   ├── test-cache.lua
 │   ├── test-syncplay-speed.py
 │   └── push-and-backup.ps1  # 推送 GitHub 并保存版本备份
 ├── script-opts/uosc.conf
@@ -90,6 +105,8 @@ portable_config/
 │   ├── uosc/             # uosc 5.13.0 的 Lua 文件
 │   ├── shortcuts.lua     # F1 中文速查表
 │   ├── stats.lua         # mpv-stats
+│   ├── machine.lua
+│   ├── speed-steps.lua
 │   └── cache-display.lua # 本仓库自有脚本
 └── fonts/
     ├── LXGWWenKai-Regular.ttf
@@ -106,12 +123,12 @@ portable_config/
 现行行为以配置和 README 当前说明为准；CHANGELOG 记录带日期的历史，发现不一致时先核对配置和适用版本。
 
 - `mpv.conf`：渲染、硬件解码、HDR、窗口、字幕、音轨默认选择、网络播放、截图和脚本选项。
-- `profiles.conf`：按机器性能切换 `powerful`、`lite` 和 `default` profile；HDR 输出由 `mpv.conf` 根据 Windows 当前显示状态自动选择。
+- `profiles.conf`：定义独立的 `powerful` 和 `lite` 两档；HDR 输出由 `mpv.conf` 根据 Windows 当前显示状态自动选择。
 - `tools/push-and-backup.ps1`：将当前分支推送到 GitHub，并把对应提交打包备份到 `Z:\downloads\mpv`。
-- `input.conf`：快捷键。UOSC 的菜单操作由 UOSC 自己管理。
+- `input.conf`：快捷键与 uosc 自定义菜单。隐藏三个删除源文件入口，保留文件导航和播放列表操作。
 - `script-opts/uosc.conf`：UOSC 的外观和行为配置。
-- `scripts/stats.lua`：统计页，通过 `Shift+I` 显示或隐藏。
-- `scripts/cache-display.lua`：计算缓存可观看时长和网速，并显示在 UOSC 顶栏。
+- `scripts/stats.lua`：统计页，通过 `I` 显示或隐藏。
+- `scripts/cache-display.lua`：本地只显示时钟。网络媒体显示按当前倍速折算的缓存时长，mpv 报告网络速率时同时显示读速。UNC 和映射网络盘不把磁盘读取量当网速。正常播放时低于 5 秒持续 2 秒提示缓存不足，回升至 10 秒解除。暂停、跳转和已缓存至片尾时不提示。
 - `fonts/`：UOSC 图标、纹理和中文字幕字体。
 
 ### 字幕与音轨选择
@@ -123,7 +140,7 @@ portable_config/
 - SRT 使用霞鹜文楷、白字黑边和阴影；ASS 保留原字体与样式，使用 `sub-ass-override=scale` 和 `sub-scale-signs=no`，尽量避免缩放定位字幕。
 - 换行和双语间距遵循原字幕及原生渲染规则；复杂 ASS、禁止换行的对白或放大的 PGS 仍可能超出画面，可手动缩小。旧 `subtitles/layout/` 缓存保留，但不再使用。
 - 未设置 `alang`，音轨完全使用 MPV 默认选择：优先采用媒体文件标记的 `default` 音轨，没有明确标记时按容器顺序选择。
-- 音频输出使用 OpenAL，避免本机 WASAPI 在应用音频路由切换时卡住起播；不固定具体输出设备。播放中切换输出设备及其他机器的兼容性尚未验证。
+- 音频输出由 mpv 自动选择，不固定驱动或设备。播放中切换输出设备及其他机器的兼容性尚未验证。
 - 播放过程中需要切换音轨时，使用 UOSC 的音轨菜单；配置不会根据影片国家或文件名猜测语言。
 
 网络缓存配置：
@@ -181,18 +198,28 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\set-syncplay-spe
 | 鼠标右键 | 打开 UOSC 主菜单 |
 | `Ctrl+V` | 从剪贴板加载链接或路径播放 |
 | `Up` / `Down` | 音量增加/减少 5 |
-| `[` / `]` | 循环调整播放速度 |
+| `[` / `]` | 向下 / 向上选相邻倍速，到达边界停止 |
+| `Backspace` | 恢复 1×，房间内同步 |
 | `Left` / `Right` | 后退/前进 5 秒 |
 | `Alt+[` / `Alt+]` | 字幕缩小/放大 |
+| `Alt+Backspace` | 恢复字幕大小 1.5× |
+| `Alt+↑` / `Alt+↓` | 主字幕上移 / 下移 1 个位置单位 |
+| `Ctrl+Alt+Backspace` | 字幕位置恢复 100，不更改大小或延迟 |
 | `Ctrl+←` / `Ctrl+→` | 主字幕提前 / 延后 0.1 秒 |
 | `Alt+←` / `Alt+→` | 主字幕提前 / 延后 1 秒 |
 | `Ctrl+Backspace` | 重置主字幕时间偏移为 0 秒 |
-| `Alt+8` / `Alt+9` / `Alt+0` | 画面亮度减 1 / 加 1 / 复位为 0 |
-| `Ctrl+8` / `Ctrl+9` / `Ctrl+0` | 画面伽马减 1 / 加 1 / 复位为 0 |
+| `Alt+-` / `Alt+=` / `Alt+0` | 画面亮度减 1 / 加 1 / 复位为 0 |
+| `Ctrl+-` / `Ctrl+=` / `Ctrl+0` | 画面伽马减 1 / 加 1 / 复位为 0 |
 | `` ` `` | 打开 MPV 控制台 |
-| `Shift+I` | 打开/关闭统计页 |
+| `I` | 打开/关闭统计页 |
 
-亮度和伽马仅影响本机，调节时同时显示两项数值。切换文件归零，续播记录排除这两项。HDR 转 SDR 默认不额外提亮，需要时可在控制台执行 `apply-profile hdr-to-sdr-brighter` 将伽马设为 5。
+倍速档位为 1、1.25、1.5、1.75、2、2.5、3×，Syncplay 截止 2×。滚轮在倍速控件上每格调整 0.1×，右键恢复 1×。1.6× 时按 `[` 到 1.5×，按 `]` 到 1.75×。低于 1× 时减速键不再降低，加速键回到 1×。高于最高档时同理。
+
+亮度和伽马使用主键区减号、等号（无需 Shift）和数字 0。亮度和伽马仅影响本机，调节时同时显示两项数值。切换文件归零，续播记录排除这两项。HDR 转 SDR 默认不额外提亮，需要时可在控制台执行 `apply-profile hdr-to-sdr-brighter` 将伽马设为 5。
+
+## 回归检查
+
+在仓库根目录运行 `python tools/test-playback.py`，使用上层目录的 mpv.com 在隔离目录验证档位、键位、uosc 菜单和缓存逻辑。该测试使用空输出，画质与实机性能仍需单独测试。Syncplay 联测见上文。
 
 ## 修改边界
 

@@ -1,42 +1,80 @@
-﻿-- cache-display.lua
--- 将北京时间 / 缓冲可观看时间（倍速折算）/ 网速 注入 uosc 顶栏副标题
+-- Only use the network rate label when mpv itself identifies network I/O.
+local ok, ffi = pcall(require, 'ffi')
+if ok and ffi.os == 'Windows' then
+    ffi.cdef('unsigned int __stdcall GetDriveTypeA(const char* root);')
+else
+    ffi = nil
+end
 
-mp.add_periodic_timer(0.5, function()
-    local cache_sec = mp.get_property_number("demuxer-cache-duration", 0)
-    local speed_bytes = mp.get_property_number("cache-speed", 0)
-    local speed = mp.get_property_number("speed", 1)
+local remote_path, ready, low_since, warning, last
 
-    -- 按倍速折算实际可观看的缓冲时间
-    local watchable_sec = (speed > 0) and (cache_sec / speed) or cache_sec
+local function remote(path)
+    path = path:gsub('/', '\\')
+    if path:sub(1, 2) == '\\\\' then return true end
+    local root = path:match('^%a:\\')
+    return root and ffi and ffi.C.GetDriveTypeA(root) == 4
+end
 
-    -- 格式化网速
-    local speed_text
-    if speed_bytes >= 1024 * 1024 then
-        speed_text = string.format("%.2f MiB/s", speed_bytes / (1024 * 1024))
-    elseif speed_bytes >= 1024 then
-        speed_text = string.format("%.1f KiB/s", speed_bytes / 1024)
+local function duration(s)
+    if s < 60 then return string.format('%.1fs', s) end
+    return string.format('%dm%02ds', math.floor(s / 60), math.floor(s % 60))
+end
+
+local function rate(b)
+    if b >= 1048576 then return string.format('%.2f MiB/s', b / 1048576) end
+    if b >= 1024 then return string.format('%.1f KiB/s', b / 1024) end
+    return string.format('%d B/s', b)
+end
+
+local function reset()
+    low_since, warning = nil, false
+end
+
+local function update()
+    local parts = {os.date('%H:%M')}
+    local network = mp.get_property_bool('demuxer-via-network')
+    if ready and (network or remote_path) then
+        local seconds = mp.get_property_number('demuxer-cache-duration')
+        local speed = mp.get_property_number('speed', 1)
+        local left = mp.get_property_number('time-remaining')
+        local state = mp.get_property_native('demuxer-cache-state', {})
+        local eof = state.eof
+        local watch = seconds and seconds / speed
+        if not watch or watch < 0 or eof or (left and left <= seconds + 0.5)
+            or mp.get_property_bool('pause') or mp.get_property_bool('seeking')
+            or mp.get_property_bool('core-idle') then
+            reset()
+        elseif watch < 5 then
+            low_since = low_since or mp.get_time()
+            warning = warning or mp.get_time() - low_since >= 2
+        else
+            low_since = nil
+            if watch >= 10 then warning = false end
+        end
+        if watch and watch >= 0 then
+            table.insert(parts, (warning and '缓存不足 ' or '缓存 ') .. duration(watch))
+        end
+        local b = network and mp.get_property_number('cache-speed')
+        if b and b >= 0 then table.insert(parts, rate(b)) end
     else
-        speed_text = string.format("%d B/s", speed_bytes)
+        reset()
     end
-
-    -- 格式化缓冲时间（倍速折算后）
-    local cache_text
-    if watchable_sec == 0 then
-        cache_text = "0s"
-    elseif watchable_sec >= 60 then
-        local minutes = math.floor(watchable_sec / 60)
-        local seconds = math.floor(watchable_sec % 60)
-        cache_text = seconds == 0 and string.format("%dm", minutes) or string.format("%dm%ds", minutes, seconds)
-    else
-        cache_text = string.format("%.1fs", watchable_sec)
+    local text = table.concat(parts, ' / ')
+    if text ~= last then
+        mp.set_property('user-data/cache-display/info', text)
+        last = text
     end
+end
 
-    -- 北京时间
-    local time_text = os.date("%H:%M")
-
-    -- 拼接：时间 / 缓冲 / 网速
-    local text = time_text .. " / " .. cache_text .. " / " .. speed_text
-
-    -- 注入 uosc 顶栏副标题
-    mp.set_property("user-data/cache-display/info", text)
+local function clear()
+    ready, remote_path = false, false
+    update()
+end
+mp.register_event('start-file', clear)
+mp.register_event('end-file', clear)
+mp.register_event('file-loaded', function()
+    remote_path = remote(mp.get_property('path', ''))
 end)
+mp.register_event('seek', function() ready = false; update() end)
+mp.register_event('playback-restart', function() ready = true; update() end)
+mp.add_periodic_timer(0.5, update)

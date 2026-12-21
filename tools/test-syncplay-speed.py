@@ -22,7 +22,7 @@ local base = [==[PROBE_PATH]==]
 mp.add_timeout(65, function() mp.command('quit') end)
 local actions = {
     up = 'keypress ]', cap = 'set speed 3', refresh = 'keypress F2',
-    other = 'set speed 1.75', reset = 'set speed 1', play = 'set pause no',
+    other = 'set speed 1.75', reset = 'keypress BS', fine = 'set speed 1.6', down = 'keypress [', play = 'set pause no',
     pause = 'set pause yes', jump = 'seek 30 absolute+exact', quit = 'quit',
 }
 mp.add_periodic_timer(0.05, function()
@@ -116,6 +116,10 @@ def run(folder):
         time.sleep(4)
         send("A", "up")
         wait_for("bracket", lambda: matches("AB", 1.25))
+        send("B", "fine")
+        wait_for("fractional speed", lambda: matches("AB", 1.6))
+        send("A", "down")
+        wait_for("adjacent lower step", lambda: matches("AB", 1.5))
         send("B", "other")
         wait_for("reverse", lambda: matches("AB", 1.75))
         send("B", "refresh")

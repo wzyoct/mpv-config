@@ -14,3 +14,6 @@ subtitles/
 # 系统临时文件
 Thumbs.db
 Desktop.ini
+
+# 本机性能选择
+/machine.conf
