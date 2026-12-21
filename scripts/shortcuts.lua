@@ -28,6 +28,9 @@ mp.add_key_binding(nil, 'toggle', function()
     -- Only expose labels and keys. Never pass the playback command to the menu.
     local items, by_title = {}, {}
     for line in file:lines() do
+        if line == '# 速查分隔' and #items > 0 then
+            items[#items].separator = true
+        end
         local key, title = line:match('^%s*([^#%s]+)%s+[^#]+#%s*速查%s+(.-)%s*$')
         if key then
             local item = by_title[title]
@@ -48,4 +51,12 @@ mp.add_key_binding(nil, 'toggle', function()
         type = menu_type, title = '快捷键速查', footnote = 'F1 / Esc 关闭',
         keep_open = true, items = items,
     }))
+end)
+
+mp.register_script_message('show-sub-delay', function()
+    local delay = mp.get_property_number('sub-delay', 0)
+    local ms = math.floor(math.abs(delay) * 1000 + 0.5)
+    local direction = ms == 0 and '' or (delay < 0 and '提前 ' or '延后 ')
+    local seconds = ('%.3f'):format(ms / 1000):gsub('0+$', ''):gsub('%.$', '')
+    mp.osd_message('字幕时间：' .. direction .. seconds .. ' 秒')
 end)

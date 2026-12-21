@@ -36,12 +36,23 @@ for _,v in ipairs({
     end
 end
 check('BS', 'speed', 1)
-check('Alt+UP', 'sub-pos', 99)
-check('Alt+UP', 'sub-pos', 98)
-check('Alt+DOWN', 'sub-pos', 99)
+check('Shift+UP', 'sub-pos', 99)
+check('Shift+UP', 'sub-pos', 98)
+check('Shift+DOWN', 'sub-pos', 99)
+check('Alt+[', 'sub-scale', 1.4)
+check('Alt+BS', 'sub-scale', 1.5)
 check('Alt+]', 'sub-scale', 1.6)
+check('Alt+LEFT', 'sub-delay', -1)
+check('Ctrl+LEFT', 'sub-delay', -1.1)
+check('Alt+RIGHT', 'sub-delay', -0.1)
+check('Ctrl+BS', 'sub-delay', 0)
 check('Ctrl+RIGHT', 'sub-delay', 0.1)
-check('Ctrl+Alt+BS', 'sub-pos', 100)
+check('Shift+BS', 'sub-pos', 100)
+table.insert(queue, function()
+    assert(math.abs(mp.get_property_number('sub-scale') - 1.6) < 0.00001)
+    assert(math.abs(mp.get_property_number('sub-delay') - 0.1) < 0.00001)
+    table.remove(queue, 1)()
+end)
 check('Alt+BS', 'sub-scale', 1.5)
 check('Ctrl+BS', 'sub-delay', 0)
 for k,name in pairs({Alt='brightness',Ctrl='gamma'}) do
@@ -50,6 +61,10 @@ for k,name in pairs({Alt='brightness',Ctrl='gamma'}) do
     check(k..'+=', name, 1)
     check(k..'+0', name, 0)
 end
+table.insert(queue, function()
+    mp.commandv('keypress', 'F1')
+    mp.add_timeout(0.2, function() table.remove(queue, 1)() end)
+end)
 table.insert(queue, function()
     mp.msg.info('PASS keys')
     mp.command('quit')
@@ -112,9 +127,36 @@ end)
     if "PASS cache" not in log:
         raise RuntimeError(log)
     print("PASS cache")
+    # Capture messages and the read-only F1 payload in the disposable copy.
+    shortcuts = folder / "scripts/shortcuts.lua"
+    with shortcuts.open("a", encoding="utf8") as script:
+        script.write("""
+local osd, command = mp.osd_message, mp.commandv
+mp.osd_message = function(text, ...)
+    mp.msg.info('OSD', text)
+    return osd(text, ...)
+end
+mp.commandv = function(...)
+    local cmd, target, action, data = ...
+    if target == 'uosc' and action == 'open-menu' then
+        local groups, position = 0, false
+        for _, item in ipairs(utils.parse_json(data).items) do
+            assert(item.value == 'ignore')
+            if item.separator then groups = groups + 1 end
+            if item.hint == 'Shift+Backspace' then position = true end
+        end
+        assert(groups == 6 and position)
+        mp.msg.info('PASS F1')
+    end
+    return command(...)
+end
+""")
     probe = folder / "probe.lua"
     probe.write_text(PROBE, encoding="utf8")
     log = run(folder, "--pause", "--script=" + str(probe))
     if "PASS keys" not in log or "PASS menu" not in log:
         raise RuntimeError(log)
-    print("PASS keys and menu")
+    for message in ("PASS F1", "字幕时间：提前 1.1 秒", "字幕时间：延后 0.1 秒", "字幕时间：0 秒"):
+        if message not in log:
+            raise RuntimeError(log)
+    print("PASS keys, menu, F1 and subtitle delay OSD")
